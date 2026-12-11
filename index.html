@@ -35,7 +35,7 @@
     /* Header / Search */
     .topbar {
       flex-shrink: 0;
-      padding: 16px 20px;
+      padding: 8px 16px;
       background: var(--bg2);
       border-bottom: 1px solid #222;
       display: flex;
@@ -46,8 +46,8 @@
     .search-wrap { flex: 1; display: flex; gap: 10px; }
     #searchInput {
       flex: 1;
-      height: var(--touch);
-      font-size: 22px;
+      height: 50px;
+      font-size: 21px;
       padding: 0 20px;
       border-radius: var(--radius);
       border: 2px solid #333;
@@ -78,7 +78,8 @@
     .btn-primary { background: var(--accent); color: #000; }
     .btn-primary:hover, .btn-primary.active { background: var(--accent-bright); }
     .btn-ghost { background: transparent; border: 2px solid #333; }
-    .btn-sm { height: 52px; min-width: 52px; font-size: 18px; padding: 0 16px; }
+    .btn-sm { height: 46px; min-width: 46px; font-size: 17px; padding: 0 14px; }
+    .topbar .btn { height: 50px; }
     .btn.playing { background: var(--danger); color: #fff; }
 
     /* Panels */
@@ -142,7 +143,7 @@
     #playerPanel:not(.hidden) { display: flex; flex-direction: column; }
     .player-header {
       flex-shrink: 0;
-      padding: 14px 20px;
+      padding: 4px 16px 6px;
       background: linear-gradient(180deg, var(--bg2) 0%, transparent 100%);
       display: flex;
       justify-content: space-between;
@@ -150,9 +151,10 @@
       gap: 16px;
       z-index: 5;
     }
-    .song-info { flex: 1; min-width: 0; }
-    .song-title { font-size: 26px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .song-artist { font-size: 18px; color: var(--fg-mid); margin-top: 4px; }
+    .song-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+    .song-title { font-size: 22px; font-weight: 700; flex-shrink: 0; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .song-artist { font-size: 16px; color: var(--fg-mid); margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .player-header .btn-sm { height: 40px; min-width: 40px; font-size: 16px; padding: 0 12px; }
 
     .lyrics-viewport {
       flex: 1;
@@ -211,6 +213,7 @@
       color: var(--fg-mid);
     }
     .plain-line .lyric-tr { color: #7a7a7a; }
+    .tr-note:empty { display: none; }
     .tr-note {
       font-size: 16px;
       color: #666;
@@ -260,40 +263,85 @@
     /* Controls */
     .controls {
       flex-shrink: 0;
-      padding: 16px 20px 24px;
-      background: linear-gradient(0deg, var(--bg) 60%, transparent 100%);
+      padding: 6px 12px;
+      background: var(--bg2);
+      border-top: 1px solid #222;
       display: flex;
-      flex-direction: column;
-      gap: 12px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: nowrap;
+      gap: 6px 14px;
       z-index: 5;
     }
+    .controls .btn { height: 42px; min-width: 44px; font-size: 16px; padding: 0 12px; border-radius: 12px; }
+    .controls .btn-ghost { border-width: 1px; }
+    /* Spotify connected: controls collapsed by default */
+    body.sp-connected .controls { display: none; }
+    body.sp-connected.sync-open .controls {
+      display: flex;
+      position: absolute;
+      left: 50%;
+      bottom: 60px;
+      transform: translateX(-50%);
+      max-width: calc(100% - 24px);
+      border: 1px solid #333;
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+      z-index: 8;
+    }
+    @media (max-width: 760px) {
+      .controls, body.sp-connected.sync-open .controls { flex-wrap: wrap; }
+      .control-row { flex-wrap: wrap; }
+    }
+    .sync-dock {
+      display: none;
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      gap: 6px;
+      z-index: 9;
+      opacity: 0.85;
+    }
+    body.sp-connected .sync-dock { display: flex; }
+    .sync-dock .btn {
+      height: 40px;
+      min-width: 44px;
+      padding: 0 10px;
+      font-size: 15px;
+      border-radius: 12px;
+      background: rgba(30,30,30,0.88);
+      border: 1px solid #333;
+    }
+    .sync-dock .btn.on { border-color: var(--accent); color: var(--accent-bright); }
     .clock-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 16px;
+      gap: 8px;
       font-variant-numeric: tabular-nums;
     }
     #clock {
-      font-size: 36px;
+      font-size: 22px;
       font-weight: 700;
       letter-spacing: 0.04em;
-      min-width: 140px;
+      min-width: 90px;
       text-align: center;
     }
     .control-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
-      flex-wrap: wrap;
+      gap: 8px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
     .offset-label { font-size: 16px; color: var(--fg-dim); min-width: 90px; text-align: center; }
 
     /* Fullscreen player hides topbar search */
     body.fs-mode .topbar { display: none; }
-    body.fs-mode .player-header { padding-top: 20px; }
-    .sp-status { flex-shrink:0; padding:10px 20px; font-size:20px; color:var(--fg-mid); background:#0f0f0f; border-bottom:1px solid #222; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    body.fs-mode .player-header { padding-top: 8px; }
+    .sp-status { flex-shrink:0; padding:4px 16px; font-size:16px; color:var(--fg-mid); background:#0f0f0f; border-bottom:1px solid #222; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .sp-status.on { color: var(--accent-bright); }
     .sp-settings { flex-shrink:0; display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:14px 20px; background:var(--bg2); font-size:18px; }
     .sp-settings input { flex:1; min-width:320px; height:52px; font-size:20px; padding:0 14px; border-radius:12px; border:2px solid #333; background:var(--bg3); color:var(--fg); }
@@ -365,9 +413,14 @@
             <button class="btn btn-sm" id="offsetPlus" type="button">+0.5초</button>
           </div>
           <div class="control-row">
-            <button class="btn btn-primary" id="playBtn" type="button" style="min-width:200px;height:72px;font-size:24px">▶ 시작</button>
+            <button class="btn btn-primary" id="playBtn" type="button" style="min-width:130px">▶ 시작</button>
             <button class="btn btn-ghost" id="resetBtn" type="button">↻ 리셋</button>
           </div>
+        </div>
+        <div class="sync-dock" id="syncDock">
+          <button class="btn" id="dockOffsetMinus" type="button" title="가사 0.5초 조정">−0.5초</button>
+          <button class="btn" id="dockOffsetPlus" type="button" title="가사 0.5초 조정">+0.5초</button>
+          <button class="btn" id="syncToggle" type="button" title="싱크 조절 열기/닫기">⏱ 싱크</button>
         </div>
       </div>
     </div>
@@ -1012,12 +1065,27 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     const el = kids[idx];
     if (el) {
       const vp = els.lyricsViewport;
-      const target = el.offsetTop - vp.clientHeight / 2 + el.offsetHeight / 2;
+      // offsetTop is relative to the offsetParent, which may sit above the viewport;
+      // measure against the viewport's own box so the line centers in the visible lyrics area.
+      const elTop = el.getBoundingClientRect().top - vp.getBoundingClientRect().top + vp.scrollTop;
+      const target = elTop - vp.clientHeight / 2 + el.offsetHeight / 2;
       if (forceScroll || Math.abs(vp.scrollTop - target) > 8) {
         vp.scrollTo({ top: target, behavior: forceScroll ? 'auto' : 'smooth' });
       }
     }
+    // Font-size transitions change line heights after this measurement; settle again afterwards.
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      if (!isSynced || activeIdx < 0) return;
+      const cur = els.lyricsBody.children[activeIdx];
+      if (!cur) return;
+      const v = els.lyricsViewport;
+      const top = cur.getBoundingClientRect().top - v.getBoundingClientRect().top + v.scrollTop;
+      const t = top - v.clientHeight / 2 + cur.offsetHeight / 2;
+      if (Math.abs(v.scrollTop - t) > 3) v.scrollTo({ top: t, behavior: 'smooth' });
+    }, 380);
   }
+  let settleTimer = 0;
 
   function tick() {
     const pos = effectivePos();
@@ -1137,10 +1205,12 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   els.fontMinus.addEventListener('click', () => {
     fontScale = Math.max(0.7, Math.round((fontScale - 0.1) * 10) / 10);
     applyFont();
+    recenterActive();
   });
   els.fontPlus.addEventListener('click', () => {
     fontScale = Math.min(2, Math.round((fontScale + 0.1) * 10) / 10);
     applyFont();
+    recenterActive();
   });
   els.fsBtn.addEventListener('click', toggleFullscreen);
   updateTrBtn();
@@ -1239,6 +1309,16 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   function updateSpUi() {
     $('spBtn').textContent = spTokens ? '연결 해제' : '🎵 Spotify 연결';
     if (!spTokens) setStatus('Spotify 미연결 · 수동 모드');
+    document.body.classList.toggle('sp-connected', !!spTokens);
+    if (!spTokens) setSyncOpen(false);
+    recenterActive();
+  }
+  function setSyncOpen(on) {
+    document.body.classList.toggle('sync-open', !!on);
+    $('syncToggle').classList.toggle('on', !!on);
+  }
+  function recenterActive() {
+    requestAnimationFrame(() => { if (isSynced && activeIdx >= 0) highlight(activeIdx, true); });
   }
   async function handleRedirect() {
     const u = new URL(location.href);
@@ -1442,6 +1522,14 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     if (spTokens) spTimer = setTimeout(spPoll, spDelay);
   }
 
+  $('syncToggle').addEventListener('click', () => setSyncOpen(!document.body.classList.contains('sync-open')));
+  $('dockOffsetMinus').addEventListener('click', () => adjustOffset(-0.5));
+  $('dockOffsetPlus').addEventListener('click', () => adjustOffset(0.5));
+  // Close the expanded sync panel when tapping the lyrics area
+  els.lyricsViewport.addEventListener('pointerdown', () => {
+    if (document.body.classList.contains('sync-open')) setSyncOpen(false);
+  });
+  window.addEventListener('resize', recenterActive);
   $('spBtn').addEventListener('click', spConnect);
   $('spSettingsBtn').addEventListener('click', () => $('spSettings').classList.toggle('hidden'));
   $('spClientId').value = localStorage.getItem(SP_LS.cid) || SPOTIFY_CLIENT_ID;
