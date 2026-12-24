@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0a0a" />
   <title>가사 디스플레이</title>
   <style>
@@ -347,6 +347,74 @@
     .sp-settings input { flex:1; min-width:320px; height:52px; font-size:20px; padding:0 14px; border-radius:12px; border:2px solid #333; background:var(--bg3); color:var(--fg); }
     .sp-hint { color:var(--fg-dim); font-size:16px; width:100%; }
     body.fs-mode .sp-status { font-size:16px; }
+    /* ===== Phone layout & compact mode (2026-12) ===== */
+    .sp-guide { flex-shrink:0; display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 16px; background:#0f1a13; border-bottom:1px solid #1f3a28; }
+    .sp-guide.hidden { display:none !important; }
+    .sp-guide .sp-guide-text { flex:1 1 260px; font-size:18px; line-height:1.45; color:#d8f5e3; }
+    .sp-guide.err .sp-guide-text { color:#ffb4ab; }
+    .sp-guide.err { background:#22110f; border-bottom-color:#4a2320; }
+    .sp-guide .btn { height:52px; font-size:19px; }
+    .sp-guide .btn-primary { background:#1db954; color:#000; }
+    .player-tools { display:flex; gap:8px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
+    .player-tools .btn.on { border-color: var(--accent); color: var(--accent-bright); }
+    .manual-dock {
+      display:none; position:absolute; right:10px; bottom:8px; gap:6px; z-index:9; opacity:0.9;
+    }
+    .manual-dock .btn { height:44px; min-width:48px; padding:0 12px; font-size:16px; border-radius:12px; background:rgba(30,30,30,0.9); border:1px solid #333; }
+    .manual-dock .btn.on { border-color: var(--accent); color: var(--accent-bright); }
+    body.compact .topbar, body.compact #spStatus, body.compact .sp-guide, body.compact #spSettings { display:none !important; }
+
+    @media (max-width: 700px), ((orientation: landscape) and (max-height: 500px)) {
+      html, body, #app { height: 100vh; height: 100dvh; }
+      .topbar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+      .search-wrap { flex: 1 1 100%; min-width: 0; gap: 8px; }
+      #searchInput { min-width: 0; height: 50px; font-size: 19px; padding: 0 14px; }
+      .topbar .btn { height: 50px; }
+      #spBtn { flex: 1 1 auto; font-size: 19px; }
+      #spSettingsBtn, #backBtn { min-width: 52px; }
+      .sp-status { padding: 4px 12px; font-size: 15px; }
+      .sp-settings input { min-width: 0; width: 100%; flex-basis: 100%; }
+      .sp-guide { padding: 10px 12px; gap: 10px; }
+      .sp-guide .sp-guide-text { font-size: 17px; flex-basis: 100%; }
+      .sp-guide .btn { flex: 1 1 auto; height: 52px; }
+
+      .player-header { flex-wrap: wrap; gap: 6px; padding: 6px 12px; }
+      .song-info { flex: 1 1 100%; flex-wrap: wrap; gap: 2px 10px; }
+      .song-title { max-width: 100%; flex-shrink: 1; font-size: 22px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+      .song-artist { max-width: 100%; }
+      .player-tools { flex: 1 1 100%; justify-content: flex-start; gap: 6px; }
+      .player-header .btn-sm, .player-tools .btn { height: 48px; min-width: 48px; font-size: 16px; padding: 0 12px; }
+
+      .lyrics-spacer { height: 22vh; }
+      .lyric-line, .plain-line { padding-left: 16px; padding-right: 16px; overflow-wrap: break-word; }
+      .plain-lyrics { padding-left: 16px; padding-right: 16px; }
+
+      /* manual mode: controls collapsed by default on phone */
+      body:not(.sp-connected) .controls { display: none; }
+      body:not(.sp-connected).manual-open .controls {
+        display: flex; position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+        max-width: calc(100% - 20px); border: 1px solid #333; border-radius: 14px;
+        box-shadow: 0 6px 24px rgba(0,0,0,0.6); z-index: 8; flex-wrap: wrap;
+      }
+      body:not(.sp-connected) .manual-dock { display: flex; }
+      .controls .btn { height: 48px; min-width: 48px; font-size: 17px; }
+      .sync-dock .btn, .manual-dock .btn { height: 48px; min-width: 48px; }
+      .panel { padding: 14px; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .topbar { padding: 4px 10px; }
+      .topbar { flex-wrap: nowrap; }
+      .search-wrap { flex: 1 1 auto; }
+      #spBtn { flex: 0 0 auto; }
+      #searchInput, .topbar .btn { height: 48px; }
+      .player-header { flex-wrap: nowrap; padding: 2px 12px; align-items: center; }
+      .song-info { flex: 1 1 auto; }
+      .player-tools { flex: 0 0 auto; }
+      .player-header .btn-sm, .player-tools .btn { height: 48px; }
+      .sp-guide { padding: 4px 12px; }
+      .sp-guide .sp-guide-text { flex-basis: auto; font-size: 15px; }
+      .sp-guide .btn { height: 48px; flex: 0 0 auto; }
+    }
   </style>
 </head>
 <body>
@@ -362,6 +430,10 @@
     </div>
 
     <div id="spStatus" class="sp-status">Spotify 미연결 · 수동 모드</div>
+    <div id="spGuide" class="sp-guide hidden">
+      <div class="sp-guide-text" id="spGuideText"></div>
+      <button class="btn btn-primary" id="spGuideBtn" type="button">🎵 Spotify 연결</button>
+    </div>
     <div id="spSettings" class="sp-settings hidden">
       <label for="spClientId">Spotify Client ID</label>
       <input id="spClientId" type="text" autocomplete="off" placeholder="Spotify 개발자 대시보드의 Client ID" />
@@ -388,11 +460,13 @@
             <div class="song-title" id="songTitle">—</div>
             <div class="song-artist" id="songArtist">—</div>
           </div>
-          <div style="display:flex;gap:8px;flex-shrink:0">
+          <div class="player-tools">
             <button class="btn btn-ghost btn-sm" id="fontMinus" type="button" title="글자 작게">A−</button>
             <button class="btn btn-ghost btn-sm" id="fontPlus" type="button" title="글자 크게">A+</button>
             <button class="btn btn-ghost btn-sm" id="trBtn" type="button">번역 끄기</button>
             <button class="btn btn-ghost btn-sm" id="fsBtn" type="button">⛶ 전체화면</button>
+            <button class="btn btn-ghost btn-sm" id="compactBtn" type="button" title="검색줄 숨기기/보이기">간결</button>
+            <button class="btn btn-ghost btn-sm" id="wakeBtn" type="button" title="화면 꺼짐 방지" style="display:none">🔆 화면 켜둠</button>
           </div>
         </div>
         <div class="tr-note" id="trNote"></div>
@@ -416,6 +490,10 @@
             <button class="btn btn-primary" id="playBtn" type="button" style="min-width:130px">▶ 시작</button>
             <button class="btn btn-ghost" id="resetBtn" type="button">↻ 리셋</button>
           </div>
+        </div>
+        <div class="manual-dock" id="manualDock">
+          <button class="btn" id="manualToggle" type="button" title="조작 버튼 열기/닫기">⏱ 조작</button>
+          <button class="btn" id="compactBtn2" type="button" title="검색줄 숨기기/보이기">간결</button>
         </div>
         <div class="sync-dock" id="syncDock">
           <button class="btn" id="dockOffsetMinus" type="button" title="가사 0.5초 조정">−0.5초</button>
@@ -1253,9 +1331,19 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   try { spTokens = JSON.parse(localStorage.getItem(SP_LS.tok) || 'null'); } catch {}
   let spTimer = 0, spDelay = 3000, spTrackId = null, spLoading = false;
 
+  let spError = '';   // last OAuth/connection error, kept until the next attempt
   function setStatus(msg, on) {
     $('spStatus').textContent = msg;
     $('spStatus').classList.toggle('on', !!on);
+  }
+  const SP_GUIDE_TEXT = '이 폰 브라우저에서는 처음 한 번 🎵 Spotify 연결을 눌러 로그인하세요. 기기·브라우저마다 따로 로그인해야 해요.';
+  function updateGuide() {
+    const g = $('spGuide');
+    if (spTokens) { g.classList.add('hidden'); return; }
+    g.classList.remove('hidden');
+    g.classList.toggle('err', !!spError);
+    $('spGuideText').textContent = spError || SP_GUIDE_TEXT;
+    $('spGuideBtn').textContent = spError ? '다시 연결' : '🎵 Spotify 연결';
   }
   function saveTokens(j) {
     spTokens = {
@@ -1283,6 +1371,8 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   }
   async function spConnect() {
     if (spTokens) { spDisconnect(); return; }
+    spError = '';
+    updateGuide();
     if (!spClientId()) {
       $('spSettings').classList.remove('hidden');
       setStatus('먼저 Spotify Client ID를 입력하세요');
@@ -1308,7 +1398,8 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   }
   function updateSpUi() {
     $('spBtn').textContent = spTokens ? '연결 해제' : '🎵 Spotify 연결';
-    if (!spTokens) setStatus('Spotify 미연결 · 수동 모드');
+    if (!spTokens) setStatus(spError ? spError : 'Spotify 미연결 · 수동 모드');
+    updateGuide();
     document.body.classList.toggle('sp-connected', !!spTokens);
     if (!spTokens) setSyncOpen(false);
     recenterActive();
@@ -1326,16 +1417,16 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     const err = u.searchParams.get('error');
     if (!code && !err) return;
     history.replaceState(null, '', redirectUri());
-    if (err) { setStatus('Spotify 연결 취소/오류: ' + err); return; }
+    if (err) { spError = 'Spotify 연결 취소/오류: ' + err; setStatus(spError); return; }
     if (u.searchParams.get('state') !== localStorage.getItem(SP_LS.st)) {
-      setStatus('Spotify 인증 state 불일치 — 다시 시도하세요'); return;
+      spError = 'Spotify 인증 state 불일치 — 다시 시도하세요'; setStatus(spError); return;
     }
     try {
       await tokenRequest({
         grant_type: 'authorization_code', code, redirect_uri: redirectUri(),
         code_verifier: localStorage.getItem(SP_LS.ver) || '',
       });
-    } catch (e) { setStatus('Spotify 연결 실패: ' + e.message); }
+    } catch (e) { spError = 'Spotify 연결 실패: ' + e.message; setStatus(spError); }
     localStorage.removeItem(SP_LS.ver); localStorage.removeItem(SP_LS.st);
   }
 
@@ -1515,7 +1606,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
       }
     } catch (e) {
       spDelay = Math.min(60000, spDelay * 2);
-      if (String(e.message).startsWith('토큰 오류')) { spDisconnect(); setStatus('Spotify 세션 만료 — 다시 연결하세요'); return; }
+      if (String(e.message).startsWith('토큰 오류')) { spDisconnect(); spError = 'Spotify 세션 만료 — 다시 연결하세요'; setStatus(spError); updateGuide(); return; }
       setStatus('Spotify 오류: ' + e.message + ' (재시도 ' + Math.round(spDelay / 1000) + '초)', true);
     }
     clearTimeout(spTimer);
@@ -1528,9 +1619,73 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   // Close the expanded sync panel when tapping the lyrics area
   els.lyricsViewport.addEventListener('pointerdown', () => {
     if (document.body.classList.contains('sync-open')) setSyncOpen(false);
+    if (document.body.classList.contains('manual-open')) setManualOpen(false);
+  });
+  // Phone: tapping an empty part of the lyrics area toggles compact mode (tapping a line still seeks)
+  els.lyricsViewport.addEventListener('click', (e) => {
+    if (!isPhone()) return;
+    if (e.target.closest && e.target.closest('.lyric-line, .plain-line, button, a')) return;
+    toggleCompact();
   });
   window.addEventListener('resize', recenterActive);
   $('spBtn').addEventListener('click', spConnect);
+  $('spGuideBtn').addEventListener('click', () => { if (spTokens) return; spConnect(); });
+
+  // ---------- Phone: compact mode, manual controls dock, wake lock ----------
+  const LS_COMPACT = 'lyrics_compact_v1';
+  const phoneMq = window.matchMedia('(max-width: 700px), ((orientation: landscape) and (max-height: 500px))');
+  function isPhone() { return phoneMq.matches; }
+  function setCompact(on, save) {
+    document.body.classList.toggle('compact', !!on);
+    $('compactBtn').classList.toggle('on', !!on);
+    $('compactBtn2').classList.toggle('on', !!on);
+    if (save) { try { localStorage.setItem(LS_COMPACT, on ? '1' : '0'); } catch (e) {} }
+    recenterActive();
+  }
+  function toggleCompact() { setCompact(!document.body.classList.contains('compact'), true); }
+  try { if (localStorage.getItem(LS_COMPACT) === '1') setCompact(true, false); } catch (e) {}
+  $('compactBtn').addEventListener('click', toggleCompact);
+  $('compactBtn2').addEventListener('click', toggleCompact);
+
+  function setManualOpen(on) {
+    document.body.classList.toggle('manual-open', !!on);
+    $('manualToggle').classList.toggle('on', !!on);
+  }
+  $('manualToggle').addEventListener('click', () => setManualOpen(!document.body.classList.contains('manual-open')));
+
+  // Placeholder: shorter on phones
+  const PH_LONG = '곡명 · 아티스트 검색 (예: IU Love wins all)';
+  function updatePlaceholder() { els.searchInput.placeholder = isPhone() ? '곡명 · 아티스트 검색' : PH_LONG; }
+  updatePlaceholder();
+  window.addEventListener('resize', updatePlaceholder);
+
+  // Wake Lock
+  let wakeLock = null, wakeWanted = false;
+  const wakeSupported = 'wakeLock' in navigator;
+  async function acquireWake() {
+    if (!wakeSupported || !wakeWanted) return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch (e) { /* e.g. battery saver */ }
+    updateWakeBtn();
+  }
+  function updateWakeBtn() {
+    $('wakeBtn').classList.toggle('on', !!wakeWanted);
+    $('wakeBtn').textContent = wakeWanted ? '🔆 켜둠 해제' : '🔆 화면 켜둠';
+  }
+  if (wakeSupported) {
+    $('wakeBtn').style.display = '';
+    $('wakeBtn').addEventListener('click', async () => {
+      wakeWanted = !wakeWanted;
+      if (wakeWanted) await acquireWake();
+      else if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
+      updateWakeBtn();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && wakeWanted && !wakeLock) acquireWake();
+    });
+  }
   $('spSettingsBtn').addEventListener('click', () => $('spSettings').classList.toggle('hidden'));
   $('spClientId').value = localStorage.getItem(SP_LS.cid) || SPOTIFY_CLIENT_ID;
   $('spRedirect').textContent = redirectUri();
