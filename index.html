@@ -362,7 +362,7 @@
     }
     .manual-dock .btn { height:44px; min-width:48px; padding:0 12px; font-size:16px; border-radius:12px; background:rgba(30,30,30,0.9); border:1px solid #333; }
     .manual-dock .btn.on { border-color: var(--accent); color: var(--accent-bright); }
-    body.compact .topbar, body.compact #spStatus, body.compact .sp-guide, body.compact #spSettings { display:none !important; }
+    body.compact.view-player .topbar, body.compact.view-player #spStatus, body.compact.view-player .sp-guide, body.compact.view-player #spSettings { display:none !important; }
 
     @media (max-width: 700px), ((orientation: landscape) and (max-height: 500px)) {
       html, body, #app { height: 100vh; height: 100dvh; }
@@ -386,6 +386,7 @@
       .player-header .btn-sm, .player-tools .btn { height: 48px; min-width: 48px; font-size: 16px; padding: 0 12px; }
 
       .lyrics-spacer { height: 22vh; }
+      body.view-player #spGuide:not(.err) { display: none; }
       .lyric-line, .plain-line { padding-left: 16px; padding-right: 16px; overflow-wrap: break-word; }
       .plain-lyrics { padding-left: 16px; padding-right: 16px; }
 
@@ -415,6 +416,22 @@
       .sp-guide .sp-guide-text { flex-basis: auto; font-size: 15px; }
       .sp-guide .btn { height: 48px; flex: 0 0 auto; }
     }
+
+    /* 2027-01-01 phone usability fixes */
+    .inapp-note { flex-shrink:0; display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; background:#2a2110; border-bottom:1px solid #5a4520; color:#ffe2a8; font-size:16px; line-height:1.4; }
+    .inapp-note span { flex:1 1 180px; word-break:keep-all; }
+    .inapp-note .btn { height:48px; font-size:15px; padding:0 12px; }
+    .manual-dock #dockPlay { background:var(--accent); color:#000; border-color:var(--accent); font-weight:700; }
+    .tr-note { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .tr-note { flex-wrap: nowrap; }
+    .tr-note .btn { height:48px; min-width:48px; font-size:15px; padding:0 12px; color:var(--fg); white-space:nowrap; }
+    @media (max-width: 700px) {
+      .manual-dock #dockPlay, body .manual-dock #manualToggle, body .manual-dock #compactBtn2 { padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+    }
+    @media (max-width: 700px), ((orientation: landscape) and (max-height: 500px)) {
+      #lyricsViewport.not-started > #lyricsBody > .lyric-line:first-child { opacity: .85; color: var(--fg-mid); }
+    }
+    body.view-player .inapp-note { display:none !important; }
   </style>
 </head>
 <body>
@@ -429,6 +446,10 @@
       <button class="btn btn-ghost btn-sm" id="backBtn" type="button" style="display:none">← 목록</button>
     </div>
 
+    <div id="inappNote" class="inapp-note hidden" role="status">
+      <span>인앱 브라우저에서는 Spotify 연결이 안 될 수 있어요. 메뉴에서 Chrome 또는 삼성 인터넷으로 열어 주세요.</span>
+      <button class="btn btn-ghost btn-sm" id="copyLinkBtn" type="button">링크 복사</button>
+    </div>
     <div id="spStatus" class="sp-status">Spotify 미연결 · 수동 모드</div>
     <div id="spGuide" class="sp-guide hidden">
       <div class="sp-guide-text" id="spGuideText"></div>
@@ -492,6 +513,7 @@
           </div>
         </div>
         <div class="manual-dock" id="manualDock">
+          <button class="btn" id="dockPlay" type="button" title="가사 시작/일시정지">▶ 시작</button>
           <button class="btn" id="manualToggle" type="button" title="조작 버튼 열기/닫기">⏱ 조작</button>
           <button class="btn" id="compactBtn2" type="button" title="검색줄 숨기기/보이기">간결</button>
         </div>
@@ -699,10 +721,55 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   } catch {}
   applyFont();
 
+  // ---------- Network timeout ----------
+  function fetchT(url, options, ms) {
+    const opts = Object.assign({}, options || {});
+    const external = opts.cancelSignal;
+    delete opts.cancelSignal;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (ctrl) opts.signal = ctrl.signal;
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        if (ctrl) ctrl.abort();
+        reject(new Error('응답 시간 초과'));
+      }, ms || 8000);
+      if (external && ctrl) external.addEventListener('abort', () => ctrl.abort());
+      window.fetch(url, opts).then(async (res) => {
+        const body = await res.text();
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve({
+          ok: res.ok, status: res.status, headers: res.headers,
+          text: async () => body,
+          json: async () => JSON.parse(body)
+        });
+      }).catch((e) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(e);
+      });
+    });
+  }
+
+  function exitCompactOnError() {
+    if (!document.body.classList.contains('compact')) return;
+    document.body.classList.remove('compact');
+    const a = $('compactBtn'), b = $('compactBtn2');
+    if (a) a.classList.remove('on');
+    if (b) b.classList.remove('on');
+    try { localStorage.setItem('lyrics_compact_v1', '0'); } catch (e) {}
+  }
+
   // ---------- UI: search ----------
   function showSearch() {
     els.searchPanel.classList.remove('hidden');
     els.playerPanel.classList.add('hidden');
+    document.body.classList.remove('view-player');
     els.backBtn.style.display = 'none';
     stopPlayback(false);
     renderRecent();
@@ -718,6 +785,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   }
 
   function showError(msg) {
+    exitCompactOnError();
     els.errorState.textContent = msg;
     els.errorState.classList.remove('hidden');
     els.loadingState.classList.add('hidden');
@@ -769,14 +837,19 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     };
   }
 
+  let searchSeq = 0;
   async function doSearch() {
     const q = els.searchInput.value.trim();
     if (!q) return;
+    const seq = ++searchSeq;
+    if (!els.playerPanel.classList.contains('hidden')) showSearch();
+    els.searchPanel.scrollTop = 0;
     setLoading(true);
     try {
-      const res = await fetch(API + '/search?q=' + encodeURIComponent(q));
+      const res = await fetchT(API + '/search?q=' + encodeURIComponent(q));
       if (!res.ok) throw new Error('검색 실패 (' + res.status + ')');
       const data = await res.json();
+      if (seq !== searchSeq) return;
       els.loadingState.classList.add('hidden');
       els.resultsList.innerHTML = '';
       if (!data || !data.length) {
@@ -794,6 +867,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
       els.resultsList.appendChild(title);
       mapped.forEach((s) => renderSongCard(s, els.resultsList));
     } catch (e) {
+      if (seq !== searchSeq) return;
       showError('검색 오류: ' + (e.message || e));
     }
   }
@@ -839,8 +913,13 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
 
       els.searchPanel.classList.add('hidden');
       els.playerPanel.classList.remove('hidden');
+      document.body.classList.add('view-player');
+      document.body.classList.remove('manual-open');
+      $('manualToggle').classList.remove('on');
+      centerInitialLyric();
       els.backBtn.style.display = '';
       els.loadingState.classList.add('hidden');
+      requestAnimationFrame(centerInitialLyric);
       return full;
   }
 
@@ -850,7 +929,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     showSearch(); // keep panel until loaded
     try {
       // Always fetch full record by id (search payloads vary)
-      const res = await fetch(API + '/get/' + encodeURIComponent(songStub.id));
+      const res = await fetchT(API + '/get/' + encodeURIComponent(songStub.id));
       if (!res.ok) throw new Error('가사 불러오기 실패 (' + res.status + ')');
       const data = await res.json();
       showSongData(data);
@@ -864,6 +943,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     const body = els.lyricsBody;
     const vp = els.lyricsViewport;
     body.innerHTML = '';
+    vp.classList.remove('not-started');
     const plainText = currentSong && currentSong.plainLyrics;
     const missing = !isSynced && (!plainText || (currentSong && currentSong.missing));
     if (isSynced) {
@@ -1016,8 +1096,18 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   async function translateGtx(lines) {
     const q = lines.join('\n');
     const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q=' + encodeURIComponent(q);
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('gtx ' + r.status);
+    let r;
+    try {
+      r = await fetchT(url);
+    } catch (e) {
+      e.gtxUnavailable = true;
+      throw e;
+    }
+    if (!r.ok) {
+      const e = new Error('gtx ' + r.status);
+      e.gtxUnavailable = true;
+      throw e;
+    }
     const parsed = parseGtx(await r.json(), lines);
     if (parsed) return parsed;
     if (lines.length === 1) throw new Error('gtx align');
@@ -1033,28 +1123,72 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     const out = [];
     // 500-byte request cap: one or few short lines per call
     const chunks = chunkByEncoded(lines, 400);
-    for (const ch of chunks) {
-      const url = 'https://api.mymemory.translated.net/get?langpair=en|ko&q=' + encodeURIComponent(ch.join('\n'));
-      const r = await fetch(url);
-      if (!r.ok) throw new Error('mymemory ' + r.status);
-      const j = await r.json();
-      const text = j && j.responseData && j.responseData.translatedText;
-      if (!text || /MYMEMORY WARNING|INVALID LANGUAGE|QUERY LENGTH/i.test(text)) throw new Error('mymemory quota');
-      const parts = String(text).replace(/\n$/, '').split('\n');
-      if (parts.length !== ch.length) throw new Error('mymemory align');
-      out.push.apply(out, parts);
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const ch = chunks[ci];
+      try {
+        const url = 'https://api.mymemory.translated.net/get?langpair=en|ko&q=' + encodeURIComponent(ch.join('\n'));
+        const r = await fetchT(url);
+        if (!r.ok) throw new Error('mymemory ' + r.status);
+        const j = await r.json();
+        if (j && Number(j.responseStatus) >= 400) throw new Error('mymemory ' + j.responseStatus);
+        const text = j && j.responseData && j.responseData.translatedText;
+        if (!text || /MYMEMORY WARNING|INVALID LANGUAGE|QUERY LENGTH/i.test(text)) throw new Error('mymemory quota');
+        const parts = String(text).replace(/\n$/, '').split('\n');
+        if (parts.length !== ch.length) throw new Error('mymemory align');
+        out.push.apply(out, parts);
+      } catch (e) {
+        // Keep successful lines; retry misaligned chunks one line at a time.
+        if (ch.length > 1 && String(e.message) === 'mymemory align') {
+          for (const line of ch) {
+            try {
+              const one = await translateMyMemory([line]);
+              out.push(one[0] || '');
+            } catch (err) { out.push(''); }
+          }
+        } else {
+          for (let k = ci; k < chunks.length; k++) {
+            if (k === ci) { ch.forEach(() => out.push('')); continue; }
+            out.push.apply(out, chunks[k].map(() => ''));
+          }
+          if (!out.some((v) => !!v)) throw e;
+          return out;
+        }
+      }
     }
     return out;
   }
 
+  let preferMyMemory = false;
+  function isTranslated(src, tr) {
+    if (!tr || !String(tr).trim()) return false;
+    const norm = (v) => String(v).toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+    return norm(src) !== norm(tr);
+  }
   async function translateChunk(lines) {
+    if (preferMyMemory) return await translateMyMemory(lines);
     try {
       return await translateGtx(lines);
     } catch (e) {
+      if (e && e.gtxUnavailable) preferMyMemory = true;
       return await translateMyMemory(lines);
     }
   }
 
+  function setTranslationNote(count, retry) {
+    if (!els.trNote) return;
+    els.trNote.textContent = '';
+    if (!count || !trOn) return;
+    const label = document.createElement('span');
+    label.textContent = '미번역 가사 ' + count + '줄';
+    els.trNote.appendChild(label);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'trRetryBtn';
+    btn.className = 'btn btn-ghost btn-sm';
+    btn.textContent = '번역 다시 시도';
+    btn.addEventListener('click', retry);
+    els.trNote.appendChild(btn);
+  }
   function scheduleTranslations() {
     if (!trOn || !currentSong) return;
     const gen = ++trGen;
@@ -1071,11 +1205,14 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     });
     if (!needed.length) return;
     const map = Object.assign({}, songTrMap(songId));
-    const missing = needed.filter((s) => !map[s]);
+    const missing = needed.filter((s) => !isTranslated(s, map[s]));
     if (needed.some((s) => map[s])) applyTranslations(map);
-    if (!missing.length) return;
+    if (!missing.length) {
+      els.trNote.textContent = '';
+      if (isSynced && activeIdx < 0) centerInitialLyric();
+      return;
+    }
     const chunks = chunkByEncoded(missing, 1600);
-    let failed = 0;
     for (const ch of chunks) {
       if (gen !== trGen) return;
       try {
@@ -1084,15 +1221,20 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
         if (gen !== trGen) return;
         saveTrMap(songId, map);
         applyTranslations(map);
+        if (isSynced && activeIdx < 0) centerInitialLyric();
       } catch (e) {
-        failed++;
+        // Remaining lines are offered for retry below.
       }
     }
     if (gen !== trGen) return;
-    const still = needed.filter((s) => !map[s]);
-    if (still.length && failed && els.trNote && !needed.some((s) => map[s])) {
-      els.trNote.textContent = '번역을 불러오지 못했어요';
-    }
+    const still = needed.filter((s) => !isTranslated(s, map[s]));
+    setTranslationNote(still.length, () => {
+      const retryGen = ++trGen;
+      els.trNote.textContent = '번역 다시 시도 중…';
+      centerInitialLyric();
+      translateCurrent(retryGen).catch(() => {});
+    });
+    centerInitialLyric();
   }
 
   function seekToLine(i) {
@@ -1132,6 +1274,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     }
     activeIdx = idx;
     if (idx < 0) return;
+    els.lyricsViewport.classList.remove('not-started');
     if (kids[idx]) {
       kids[idx].classList.add('active');
       kids[idx].classList.remove('near');
@@ -1165,6 +1308,19 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   }
   let settleTimer = 0;
 
+  function centerInitialLyric() {
+    const vp = els.lyricsViewport;
+    // Preserve the existing desktop/Tesla layout.
+    const phone = window.matchMedia('(max-width: 700px), ((orientation: landscape) and (max-height: 500px))').matches;
+    if (!phone || !isSynced || activeIdx >= 0 || !vp.clientHeight || els.playerPanel.classList.contains('hidden')) return;
+    const first = els.lyricsBody.querySelector('.lyric-line');
+    if (!first) return;
+    vp.classList.add('not-started');
+    vp.querySelectorAll('.lyrics-spacer').forEach((sp) => { sp.style.height = Math.ceil(vp.clientHeight * 0.5) + 'px'; });
+    const top = first.getBoundingClientRect().top - vp.getBoundingClientRect().top + vp.scrollTop;
+    vp.scrollTo({ top: top - vp.clientHeight / 2 + first.offsetHeight / 2, behavior: 'auto' });
+  }
+
   function tick() {
     const pos = effectivePos();
     updateClock();
@@ -1185,6 +1341,8 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   }
 
   function updatePlayBtn() {
+    const dock = $('dockPlay');
+    if (dock) dock.textContent = playing ? '⏸ 일시정지' : (baseTime > 0.05 ? '▶ 계속' : '▶ 시작');
     if (playing) {
       els.playBtn.textContent = '⏸ 일시정지';
       els.playBtn.classList.add('playing');
@@ -1224,7 +1382,10 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
 
   function togglePlay() {
     if (playing) pausePlayback();
-    else startPlayback();
+    else {
+      startPlayback();
+      setManualOpen(false);
+    }
   }
 
   function adjustOffset(delta) {
@@ -1268,6 +1429,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   });
   els.backBtn.addEventListener('click', showSearch);
   els.playBtn.addEventListener('click', togglePlay);
+  $('dockPlay').addEventListener('click', togglePlay);
   els.resetBtn.addEventListener('click', () => {
     stopPlayback(true);
     activeIdx = -1;
@@ -1275,6 +1437,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     const kids = els.lyricsBody.querySelectorAll('.lyric-line');
     kids.forEach((k) => k.classList.remove('active', 'near'));
     els.lyricsViewport.scrollTop = 0;
+    centerInitialLyric();
   });
   els.offsetMinus.addEventListener('click', () => adjustOffset(-0.5));
   els.offsetPlus.addEventListener('click', () => adjustOffset(0.5));
@@ -1294,6 +1457,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   updateTrBtn();
   els.trBtn.addEventListener('click', () => {
     trOn = !trOn;
+    els.trNote.textContent = '';
     try { localStorage.setItem(LS_TR_ON, trOn ? '1' : '0'); } catch (e) {}
     updateTrBtn();
     if (trOn) scheduleTranslations();
@@ -1304,7 +1468,7 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   // ---------- Spotify auto-sync (PKCE) ----------
   const SP_LS = { cid: 'sp_client_id', tok: 'sp_tokens_v1', ver: 'sp_pkce_verifier', st: 'sp_pkce_state' };
   const SP_SCOPES = 'user-read-currently-playing user-read-playback-state';
-  const redirectUri = () => location.origin + location.pathname;
+  const redirectUri = () => 'https://badshouter-design.github.io/tesla-lyrics/';
   const spClientId = () => SPOTIFY_CLIENT_ID || localStorage.getItem(SP_LS.cid) || '';
 
   function b64url(bytes) {
@@ -1354,12 +1518,19 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     localStorage.setItem(SP_LS.tok, JSON.stringify(spTokens));
   }
   async function tokenRequest(params) {
-    const res = await fetch('https://accounts.spotify.com/api/token', {
+    const res = await fetchT('https://accounts.spotify.com/api/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(Object.assign({ client_id: spClientId() }, params)),
     });
-    if (!res.ok) throw new Error('토큰 오류 ' + res.status);
+    if (!res.ok) {
+      let code = '';
+      try { const j = await res.json(); code = (j && j.error) || ''; } catch (e) {}
+      const err = new Error('토큰 오류 ' + res.status);
+      err.fatal = params.grant_type === 'refresh_token' && res.status === 400 && code === 'invalid_grant';
+      err.retryAfter = parseInt(res.headers.get('Retry-After') || '0', 10) || 0;
+      throw err;
+    }
     saveTokens(await res.json());
   }
   async function ensureToken() {
@@ -1409,24 +1580,28 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     $('syncToggle').classList.toggle('on', !!on);
   }
   function recenterActive() {
-    requestAnimationFrame(() => { if (isSynced && activeIdx >= 0) highlight(activeIdx, true); });
+    requestAnimationFrame(() => {
+      if (isSynced && activeIdx >= 0) highlight(activeIdx, true);
+      else centerInitialLyric();
+    });
   }
   async function handleRedirect() {
     const u = new URL(location.href);
     const code = u.searchParams.get('code');
     const err = u.searchParams.get('error');
     if (!code && !err) return;
-    history.replaceState(null, '', redirectUri());
-    if (err) { spError = 'Spotify 연결 취소/오류: ' + err; setStatus(spError); return; }
-    if (u.searchParams.get('state') !== localStorage.getItem(SP_LS.st)) {
-      spError = 'Spotify 인증 state 불일치 — 다시 시도하세요'; setStatus(spError); return;
+    history.replaceState(null, '', location.origin === 'https://badshouter-design.github.io' ? redirectUri() : location.origin + location.pathname);
+    if (err) { spError = 'Spotify 연결 취소/오류: ' + err; setStatus(spError); exitCompactOnError(); return; }
+    const savedState = localStorage.getItem(SP_LS.st);
+    if (!u.searchParams.get('state') || !savedState || !localStorage.getItem(SP_LS.ver) || u.searchParams.get('state') !== savedState) {
+      spError = 'Spotify 인증 state 불일치 또는 인증 정보 없음 — 로그인을 시작한 같은 브라우저에서 다시 연결해 주세요.'; setStatus(spError); exitCompactOnError(); return;
     }
     try {
       await tokenRequest({
         grant_type: 'authorization_code', code, redirect_uri: redirectUri(),
         code_verifier: localStorage.getItem(SP_LS.ver) || '',
       });
-    } catch (e) { spError = 'Spotify 연결 실패: ' + e.message; setStatus(spError); }
+    } catch (e) { spError = 'Spotify 연결 실패: ' + e.message; setStatus(spError); exitCompactOnError(); }
     localStorage.removeItem(SP_LS.ver); localStorage.removeItem(SP_LS.st);
   }
 
@@ -1479,13 +1654,13 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
   }
 
   async function lrclibGet(params) {
-    const r = await fetch(API + '/get?' + new URLSearchParams(params));
+    const r = await fetchT(API + '/get?' + new URLSearchParams(params));
     if (!r.ok) return null;
     const j = await r.json();
     return hasLyrics(j) ? j : null;
   }
   async function lrclibSearch(params) {
-    const r = await fetch(API + '/search?' + new URLSearchParams(params));
+    const r = await fetchT(API + '/search?' + new URLSearchParams(params));
     if (!r.ok) return [];
     const j = await r.json();
     return Array.isArray(j) ? j : [];
@@ -1573,31 +1748,60 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
             albumName: t.album && t.album.name, duration: t.duration_ms / 1000,
             missing: true });
         }
-      } catch (e) { setStatus('가사 검색 오류: ' + e.message, true); }
+      } catch (e) { setStatus('가사 검색 오류: ' + e.message, true); exitCompactOnError(); }
       spLoading = false;
       fetchedAt = fetchedAt; // clock re-applied below with drift
     }
     if (currentSong) applySpotifyClock(d, fetchedAt);
   }
 
-  async function spPoll() {
+  let spPolling = null;
+  let spResumeQueued = false;
+  let spRateLimitedUntil = 0;
+  let spActiveReq = null;
+  let spHiddenAtPoll = false;
+  function spPoll() {
+    if (!spTokens) return Promise.resolve();
+    if (spPolling) return spPolling;
+    clearTimeout(spTimer);
+    spPolling = runSpPoll().then(() => {
+      spPolling = null;
+      if (spResumeQueued && spTokens) {
+        spResumeQueued = false;
+        clearTimeout(spTimer);
+        if (Date.now() >= spRateLimitedUntil) spPoll();
+        else spTimer = setTimeout(spPoll, Math.max(1000, spRateLimitedUntil - Date.now()));
+      }
+    });
+    return spPolling;
+  }
+  async function runSpPoll() {
     if (!spTokens) return;
     try {
       const tok = await ensureToken();
       const fetchedAt = Date.now();
-      const res = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
-        headers: { Authorization: 'Bearer ' + tok },
-      });
+      const reqCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      spActiveReq = reqCtrl;
+      spHiddenAtPoll = false;
+      let res;
+      try {
+        res = await fetchT('https://api.spotify.com/v1/me/player/currently-playing', {
+          headers: { Authorization: 'Bearer ' + tok },
+          cancelSignal: reqCtrl ? reqCtrl.signal : null,
+        });
+      } finally { spActiveReq = null; }
       if (res.status === 204) {
         setStatus('🎵 Spotify 연결됨 · 지금 재생 중인 곡이 없어요', true);
         if (playing) pausePlayback();
         spDelay = 3000;
       } else if (res.status === 429) {
         const ra = parseInt(res.headers.get('Retry-After') || '5', 10);
-        spDelay = Math.min(60000, Math.max(ra * 1000, spDelay * 2));
+        spDelay = Math.min(15000, Math.max((ra || 5) * 1000, Math.max(3000, spDelay) * 2));
+        spRateLimitedUntil = Date.now() + spDelay;
         setStatus('Spotify 요청 제한 — ' + Math.round(spDelay / 1000) + '초 후 재시도', true);
       } else if (res.status === 401) {
-        spTokens.exp = 0; spDelay = 1000;
+        if (spTokens) spTokens.exp = 0;
+        spDelay = 1000;
       } else if (!res.ok) {
         throw new Error('HTTP ' + res.status);
       } else {
@@ -1605,13 +1809,45 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
         spDelay = 3000;
       }
     } catch (e) {
-      spDelay = Math.min(60000, spDelay * 2);
-      if (String(e.message).startsWith('토큰 오류')) { spDisconnect(); spError = 'Spotify 세션 만료 — 다시 연결하세요'; setStatus(spError); updateGuide(); return; }
+      if (e && e.name === 'AbortError' && spResumeQueued) {
+        // The request started before the page was hidden; a fresh poll follows.
+        clearTimeout(spTimer);
+        return;
+      }
+      spDelay = Math.min(15000, Math.max(Math.max(3000, spDelay) * 2, (e && e.retryAfter ? e.retryAfter : 0) * 1000));
+      if (e && e.fatal) { spDisconnect(); spError = 'Spotify 세션 만료 — 다시 연결하세요'; setStatus(spError); updateGuide(); exitCompactOnError(); return; }
       setStatus('Spotify 오류: ' + e.message + ' (재시도 ' + Math.round(spDelay / 1000) + '초)', true);
+      exitCompactOnError();
     }
     clearTimeout(spTimer);
     if (spTokens) spTimer = setTimeout(spPoll, spDelay);
   }
+
+  function resyncOnReturn() {
+    if (document.visibilityState !== 'visible') return;
+    if (isSynced) {
+      const idx = findActiveIndex(effectivePos());
+      if (idx >= 0) highlight(idx, true);
+      updateClock();
+    }
+    if (!spTokens) return;
+    if (spPolling) {
+      spResumeQueued = true;
+      if (spActiveReq && spHiddenAtPoll) spActiveReq.abort();
+      return;
+    }
+    clearTimeout(spTimer);
+    if (Date.now() < spRateLimitedUntil) {
+      spTimer = setTimeout(spPoll, Math.max(1000, spRateLimitedUntil - Date.now()));
+      return;
+    }
+    spPoll();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') resyncOnReturn();
+    else if (spPolling) spHiddenAtPoll = true;
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) resyncOnReturn(); });
 
   $('syncToggle').addEventListener('click', () => setSyncOpen(!document.body.classList.contains('sync-open')));
   $('dockOffsetMinus').addEventListener('click', () => adjustOffset(-0.5));
@@ -1642,7 +1878,10 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
     if (save) { try { localStorage.setItem(LS_COMPACT, on ? '1' : '0'); } catch (e) {} }
     recenterActive();
   }
-  function toggleCompact() { setCompact(!document.body.classList.contains('compact'), true); }
+  function toggleCompact() {
+    if (els.playerPanel.classList.contains('hidden')) return;
+    setCompact(!document.body.classList.contains('compact'), true);
+  }
   try { if (localStorage.getItem(LS_COMPACT) === '1') setCompact(true, false); } catch (e) {}
   $('compactBtn').addEventListener('click', toggleCompact);
   $('compactBtn2').addEventListener('click', toggleCompact);
@@ -1686,6 +1925,17 @@ const SPOTIFY_CLIENT_ID = 'ec2216b3123e4e488e15e94300439054';
       if (document.visibilityState === 'visible' && wakeWanted && !wakeLock) acquireWake();
     });
   }
+  const inAppBrowser = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|NAVER\(inapp|DaumApps|DaumDevice|Line\/|everytimeApp|;\s*wv\)/i.test(navigator.userAgent || '');
+  if (inAppBrowser) $('inappNote').classList.remove('hidden');
+  $('copyLinkBtn').addEventListener('click', async () => {
+    const link = 'https://badshouter-design.github.io/tesla-lyrics/';
+    try {
+      await navigator.clipboard.writeText(link);
+      $('copyLinkBtn').textContent = '복사됨';
+    } catch (e) {
+      window.prompt('Chrome 또는 삼성 인터넷에서 이 주소를 열어 주세요', link);
+    }
+  });
   $('spSettingsBtn').addEventListener('click', () => $('spSettings').classList.toggle('hidden'));
   $('spClientId').value = localStorage.getItem(SP_LS.cid) || SPOTIFY_CLIENT_ID;
   $('spRedirect').textContent = redirectUri();
